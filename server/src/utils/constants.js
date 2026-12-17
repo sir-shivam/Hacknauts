@@ -1,0 +1,36 @@
+export const ALLOCATION_STATUS = Object.freeze({
+  PROPOSED: 'PROPOSED',
+  RESERVED: 'RESERVED',
+  RELEASED: 'RELEASED',
+  FULFILLED: 'FULFILLED'
+});
+
+export const DELIVERY_STATUS = Object.freeze({
+  AVAILABLE: 'AVAILABLE',
+  ASSIGNED: 'ASSIGNED',
+  PICKED_UP: 'PICKED_UP',
+  IN_TRANSIT: 'IN_TRANSIT',
+  DELIVERED: 'DELIVERED',
+  CANCELLED: 'CANCELLED'
+});
+
+export const ITEM_TYPES = Object.freeze({
+  BLANKET: 'BLANKET',
+  JACKET: 'JACKET',
+  THERMAL: 'THERMAL',
+  KIT: 'KIT'
+});
+
+export const URGENCY_LEVELS = Object.freeze({
+  CRITICAL: 'CRITICAL',
+  HIGH: 'HIGH',
+  MEDIUM: 'MEDIUM',
+  LOW: 'LOW'
+});
+
+export const USER_ROLES = Object.freeze({
+  ADMIN: 'ADMIN',
+  COORDINATOR: 'COORDINATOR',
+  SHELTER: 'SHELTER',
+  VOLUNTEER: 'VOLUNTEER'
+});
