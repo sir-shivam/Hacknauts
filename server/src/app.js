@@ -42,16 +42,22 @@ export function createApp() {
   app.use(attachRequestId);
   app.use(sanitizeInputs);
 
-  app.get('/api/health', (_req, res) => {
-    res.json({
-      success: true,
+  const healthHandler = (_req, res) => {
+    const dbConnected = isDatabaseConnected();
+    res.status(dbConnected ? 200 : 503).json({
+      success: dbConnected,
       data: {
         service: 'reliefloop-server',
-        dbConnected: isDatabaseConnected(),
+        status: dbConnected ? 'ok' : 'degraded',
+        dbConnected,
+        uptimeSeconds: Math.floor(process.uptime()),
         timestamp: new Date().toISOString()
       }
     });
-  });
+  };
+
+  app.get('/health', healthHandler);
+  app.get('/api/health', healthHandler);
 
   app.use('/api/auth', authRoutes);
   app.use('/api/users', userRoutes);
