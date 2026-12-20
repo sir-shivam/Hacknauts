@@ -1,6 +1,7 @@
 import { DELIVERY_STATUS, USER_ROLES } from '../constants/index.js';
 import { Delivery } from '../models/index.js';
 import {
+  attachDeliveryProof,
   cancelPrePickupDelivery,
   claimDelivery,
   confirmDeliveryReceipt,
@@ -190,6 +191,25 @@ export async function createDeliveryProofUrlEndpoint(req, res, next) {
     });
 
     return sendSuccess(res, { data: proof });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function attachDeliveryProofEndpoint(req, res, next) {
+  try {
+    assertValidObjectId(req.params.id, 'delivery id');
+    const result = await attachDeliveryProof({
+      deliveryId: req.params.id,
+      proofObjectKey: req.body?.proofObjectKey,
+      user: req.user,
+      requestId: req.requestId
+    });
+
+    return sendSuccess(res, {
+      message: 'Delivery proof attached.',
+      data: result
+    });
   } catch (err) {
     return next(err);
   }

@@ -1,5 +1,6 @@
 import express from 'express';
 import {
+  attachDeliveryProofEndpoint,
   cancelDeliveryEndpoint,
   claimDeliveryEndpoint,
   confirmDeliveryEndpoint,
@@ -21,6 +22,7 @@ router.post('/:id/claim', requireRole(USER_ROLES.VOLUNTEER), claimDeliveryEndpoi
 router.patch('/:id/status', requireRole(USER_ROLES.VOLUNTEER, USER_ROLES.ADMIN), updateDeliveryStatusEndpoint);
 router.post('/:id/cancel', requireRole(USER_ROLES.ADMIN, USER_ROLES.COORDINATOR, USER_ROLES.VOLUNTEER), cancelDeliveryEndpoint);
 router.post('/:id/proof-url', requireRole(USER_ROLES.VOLUNTEER, USER_ROLES.ADMIN), createDeliveryProofUrlEndpoint);
+router.patch('/:id/proof', requireRole(USER_ROLES.VOLUNTEER, USER_ROLES.ADMIN), attachDeliveryProofEndpoint);
 router.post('/:id/confirm', requireRole(USER_ROLES.SHELTER, USER_ROLES.ADMIN), confirmDeliveryEndpoint);
 
 export default router;

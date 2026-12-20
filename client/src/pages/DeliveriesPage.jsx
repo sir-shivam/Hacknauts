@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Camera, CheckCircle2, Hand, PackageCheck, Truck, XCircle } from 'lucide-react';
+import { Camera, CheckCircle2, ExternalLink, Eye, Hand, PackageCheck, Truck, X, XCircle } from 'lucide-react';
 import { ConfirmDialog } from '../components/ConfirmDialog.jsx';
 import { EmptyState, FeedbackBanner, LoadingState } from '../components/FeedbackBanner.jsx';
 import { PaginationBar } from '../components/PaginationBar.jsx';
@@ -60,6 +60,14 @@ export function DeliveriesPage() {
 
   const [proofKeys, setProofKeys] = useState({});
   const [dialog, setDialog] = useState({ open: false, type: null, delivery: null });
+  const [proofPreview, setProofPreview] = useState({
+    open: false,
+    loading: false,
+    delivery: null,
+    proofObjectKey: null,
+    proofViewUrl: null,
+    error: null
+  });
 
   const loadDeliveries = useCallback(async () => {
     setLoading(true);
@@ -119,27 +127,68 @@ export function DeliveriesPage() {
     clear();
     setSubmitting(true);
     try {
+      const contentType = file.type || 'image/jpeg';
       const urlRes = await api.post(`/deliveries/${delivery._id}/proof-url`, {
         fileName: file.name,
-        contentType: file.type || 'image/jpeg'
+        contentType
       });
       const { uploadUrl, objectKey, s3Configured } = urlRes.data.data;
 
       if (s3Configured && uploadUrl) {
-        await fetch(uploadUrl, {
+        const uploadRes = await fetch(uploadUrl, {
           method: 'PUT',
-          headers: { 'Content-Type': file.type || 'image/jpeg' },
+          headers: { 'Content-Type': contentType },
           body: file
         });
-        showSuccess('Delivery proof uploaded directly to AWS S3.');
-      } else {
-        showSuccess('AWS S3 not configured locally — generated dev-only proof key reference.');
+        if (!uploadRes.ok) {
+          throw new Error(`S3 upload failed with HTTP ${uploadRes.status}.`);
+        }
       }
+
+      await api.patch(`/deliveries/${delivery._id}/proof`, { proofObjectKey: objectKey });
       setProofKeys((prev) => ({ ...prev, [delivery._id]: objectKey }));
+      showSuccess(
+        s3Configured && uploadUrl
+          ? 'Delivery proof uploaded directly to AWS S3 and attached.'
+          : 'AWS S3 not configured locally — attached dev-only proof key reference.'
+      );
+      await loadDeliveries();
     } catch (err) {
       showError(err, 'Could not prepare/upload proof image.');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleViewProof = async (delivery) => {
+    setProofPreview({
+      open: true,
+      loading: true,
+      delivery,
+      proofObjectKey: delivery.proofObjectKey,
+      proofViewUrl: null,
+      error: null
+    });
+    try {
+      const res = await api.get(`/deliveries/${delivery._id}`);
+      const detail = res.data.data.delivery;
+      setProofPreview({
+        open: true,
+        loading: false,
+        delivery,
+        proofObjectKey: detail.proofObjectKey || delivery.proofObjectKey,
+        proofViewUrl: detail.proofViewUrl || null,
+        error: null
+      });
+    } catch (err) {
+      setProofPreview({
+        open: true,
+        loading: false,
+        delivery,
+        proofObjectKey: delivery.proofObjectKey,
+        proofViewUrl: null,
+        error: err.response?.data?.error?.message || 'Could not load delivery proof.'
+      });
     }
   };
 
@@ -286,15 +335,29 @@ export function DeliveriesPage() {
                       </button>
                     )}
 
+                    {del.proofObjectKey && (
+                      <button
+                        type="button"
+                        onClick={() => handleViewProof(del)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
+                      >
+                        <Eye className="h-3.5 w-3.5" /> View Proof
+                      </button>
+                    )}
+
                     {del.status === DELIVERY_STATUS.IN_TRANSIT && canVolunteerAct && (
                       <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
                         <Camera className="h-3.5 w-3.5" />
-                        <span>Upload Proof</span>
+                        <span>{del.proofObjectKey ? 'Replace Proof' : 'Upload Proof'}</span>
                         <input
                           type="file"
                           accept="image/jpeg,image/png,image/webp"
                           className="hidden"
-                          onChange={(e) => handleProofUpload(del, e.target.files?.[0])}
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            e.target.value = '';
+                            handleProofUpload(del, file);
+                          }}
                         />
                       </label>
                     )}
@@ -354,6 +417,82 @@ export function DeliveriesPage() {
         onConfirm={handleDialogConfirm}
         onCancel={() => setDialog({ open: false, type: null, delivery: null })}
       />
+
+      {proofPreview.open && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <div className="w-full max-w-lg rounded-xl border border-slate-200 bg-white p-6 shadow-xl">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h3 className="text-base font-semibold text-slate-900">Delivery Proof</h3>
+                {proofPreview.delivery && (
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    {proofPreview.delivery.centreId} → {proofPreview.delivery.shelterId} ·{' '}
+                    {proofPreview.delivery.quantity} {proofPreview.delivery.itemType}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setProofPreview({
+                    open: false,
+                    loading: false,
+                    delivery: null,
+                    proofObjectKey: null,
+                    proofViewUrl: null,
+                    error: null
+                  })
+                }
+                className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-4">
+              {proofPreview.loading ? (
+                <div className="py-10 text-center text-sm text-slate-500">
+                  Loading delivery proof...
+                </div>
+              ) : proofPreview.error ? (
+                <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
+                  {proofPreview.error}
+                </div>
+              ) : proofPreview.proofViewUrl ? (
+                <div className="space-y-3">
+                  <img
+                    src={proofPreview.proofViewUrl}
+                    alt="Delivery proof"
+                    className="max-h-96 w-full rounded-lg border border-slate-200 bg-slate-50 object-contain"
+                  />
+                  <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
+                    <span className="truncate font-mono">{proofPreview.proofObjectKey}</span>
+                    <a
+                      href={proofPreview.proofViewUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex shrink-0 items-center gap-1 font-semibold text-slate-900 hover:underline"
+                    >
+                      Open full image <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                  <p className="font-medium">No live image URL is available.</p>
+                  <p className="text-xs text-amber-800">
+                    This usually means Amazon S3 is not configured on this server (local fallback
+                    mode). Stored proof key:
+                  </p>
+                  <p className="break-all rounded bg-white/80 px-2 py-1 font-mono text-xs text-slate-700">
+                    {proofPreview.proofObjectKey}
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -167,6 +167,73 @@ export async function transitionDeliveryStatus({
   });
 }
 
+export async function attachDeliveryProof({
+  deliveryId,
+  proofObjectKey,
+  user,
+  requestId = null
+}) {
+  return runInTransaction(async (session) => {
+    const delivery = await Delivery.findById(deliveryId).session(session);
+    if (!delivery) {
+      throw notFound('Delivery not found.');
+    }
+
+    if (
+      user.role === USER_ROLES.VOLUNTEER &&
+      String(delivery.volunteerId) !== String(user._id)
+    ) {
+      throw forbidden('You can only attach proof for your own assigned deliveries.');
+    }
+
+    if (delivery.status !== DELIVERY_STATUS.IN_TRANSIT) {
+      throw conflict(
+        'DELIVERY_NOT_IN_TRANSIT',
+        `Proof can only be attached while delivery is IN_TRANSIT (current status: ${delivery.status}).`
+      );
+    }
+
+    const expectedPrefix = `delivery-proofs/${delivery._id}/`;
+    if (
+      typeof proofObjectKey !== 'string' ||
+      !proofObjectKey.trim().startsWith(expectedPrefix)
+    ) {
+      throw badRequest(
+        'INVALID_PROOF_KEY',
+        'Proof object key does not match this delivery.'
+      );
+    }
+
+    const cleanKey = proofObjectKey.trim();
+    const updatedDelivery = await Delivery.findOneAndUpdate(
+      { _id: delivery._id, status: DELIVERY_STATUS.IN_TRANSIT },
+      { $set: { proofObjectKey: cleanKey } },
+      { new: true, session }
+    );
+
+    if (!updatedDelivery) {
+      throw conflict('CONCURRENT_DELIVERY_UPDATE', 'Delivery status was modified concurrently.');
+    }
+
+    await recordAudit(
+      {
+        eventType: 'DELIVERY_PROOF_ATTACHED',
+        entityType: 'DELIVERY',
+        entityId: updatedDelivery._id,
+        quantity: updatedDelivery.quantity,
+        actorId: user._id,
+        requestId,
+        metadata: {
+          proofObjectKey: cleanKey
+        }
+      },
+      session
+    );
+
+    return { delivery: updatedDelivery };
+  });
+}
+
 export async function confirmDeliveryReceipt({
   deliveryId,
   user,
