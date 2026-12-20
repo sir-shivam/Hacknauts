@@ -4,9 +4,12 @@ node_modules/
 
 # Environment files
 .env
-.env.local
-.env.*.local
+.env.*
 !.env.example
+
+# Private keys & certificates
+*.pem
+*.key
 
 # Build outputs
 dist/

@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Environment & secrets
+.env
+.env.*
+
+# Version control & docs
+.git/
+.gitignore
+*.md
+
+# Docker files
+Dockerfile
+.dockerignore
+docker-compose*.yml
+
+# Logs & OS/editor artifacts
+logs/
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+coverage/
