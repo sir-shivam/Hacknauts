@@ -9,7 +9,7 @@ ReliefLoop coordinates winter relief supplies across **collection centres**, **s
 - **Frontend:** React 18, Vite, Tailwind CSS v4, Axios, Lucide Icons (`client/`) — deployed on **AWS Amplify**
 - **Backend:** Node.js, Express.js, Mongoose (`server/`) — deployed on **AWS EC2**
 - **Database:** **MongoDB Atlas** (Replica Set for multi-document ACID transactions)
-- **Auth & Security:** JWT + bcrypt, role-based access control (`ADMIN`, `COORDINATOR`, `SHELTER`, `VOLUNTEER`), rate-limiting, input sanitization
+- **Auth & Security:** JWT + bcrypt, role-based access control (`ADMIN`, `COORDINATOR`, `SHELTER`, `VOLUNTEER`), rate-limiting, input sanitization .
 - **File Storage:** **Amazon S3** presigned `PUT` URLs for private delivery-proof photos (with a labelled local development fallback when S3 env vars are unset)
 
 ---
